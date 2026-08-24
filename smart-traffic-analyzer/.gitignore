@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Model weights (downloaded automatically at runtime)
+*.pt
+*.onnx
+
+# Runtime artifacts
+outputs/*
+!outputs/.gitkeep
+
+# Sample / uploaded media
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Streamlit
+.streamlit/secrets.toml
