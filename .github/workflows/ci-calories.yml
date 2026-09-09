@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./Regression Projects
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: 'Regression Projects/requirements.txt'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-cov flake8 black isort
+
+      - name: Lint with flake8
+        run: |
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=streamlit_app.py
+          flake8 . --count --exit-zero --max-complexity=10 --max-line-length=100 --statistics --exclude=streamlit_app.py
+
+      - name: Check formatting with black
+        run: black --check . --exclude=streamlit_app.py
+
+      - name: Check imports with isort
+        run: isort --check-only . --skip=streamlit_app.py
+
+      - name: Run basic syntax check
+        run: python -m py_compile streamlit_app.py
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          flags: calories-prediction
+          fail_ci_if_error: false

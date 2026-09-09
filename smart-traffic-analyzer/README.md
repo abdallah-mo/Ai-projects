@@ -1,10 +1,13 @@
 # 🚦 Real-time Smart Traffic Analyzer
 
+![CI](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-traffic.yml/badge.svg)
+![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-FFDE59)
 ![DeepSORT](https://img.shields.io/badge/Tracking-DeepSORT-8A2BE2)
 ![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)
 
 Detect, track, count and measure the speed of vehicles in any video — through an
 **interactive Streamlit dashboard** or a **command-line pipeline**.
