@@ -26,3 +26,9 @@ outputs/*
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local test output
+.coverage*
+.pytest_cache/
+.ruff_cache/
+htmlcov/
