@@ -27,29 +27,46 @@ def precision_recall_at_k(y_true, y_pred, k=10):
     return precision, recall
 
 
-def evaluate_recommendations(model, user_indices, item_indices, ratings, k=10, batch_size=512):
+def evaluate_recommendations(
+    model, user_indices, item_indices, ratings, *, num_items, seen, k=10, batch_size=512
+):
     hit_rates = []
     ndcgs = []
     precisions = []
     recalls = []
 
     unique_users = np.unique(user_indices)
-    all_items = np.arange(model.input[1].shape[1] if hasattr(model.input[1], "shape") else item_indices.max() + 1)
+    if (
+        not len(unique_users)
+        or k < 1
+        or num_items < 1
+        or not len(user_indices) == len(item_indices) == len(ratings)
+    ):
+        raise ValueError(
+            "Expected aligned nonempty interactions, positive K and catalog size"
+        )
 
     for user_idx in unique_users:
         user_mask = user_indices == user_idx
         user_ratings = ratings[user_mask]
         user_items = item_indices[user_mask]
 
-        user_input = np.full((len(all_items), 1), user_idx, dtype=np.int32)
-        item_input = np.arange(len(all_items), dtype=np.int32).reshape(-1, 1)
+        candidates = np.array(
+            [i for i in range(num_items) if i not in seen[user_idx]], dtype=np.int32
+        )
+        positives = set(user_items[user_ratings == 1])
+        if not positives or not positives.issubset(candidates):
+            raise ValueError("Held-out positives must exist in the unseen catalog")
+        item_input = candidates.reshape(-1, 1)
+        user_input = np.full_like(item_input, user_idx)
 
-        preds = model.predict([user_input, item_input], batch_size=batch_size, verbose=0).flatten()
+        preds = model.predict(
+            [user_input, item_input], batch_size=batch_size, verbose=0
+        ).flatten()
 
-        true_ratings = np.zeros(len(all_items), dtype=np.int32)
-        for item, rating in zip(user_items, user_ratings):
-            if rating == 1:
-                true_ratings[item] = 1
+        if len(preds) != len(candidates) or not np.isfinite(preds).all():
+            raise ValueError("Expected one finite score per candidate")
+        true_ratings = np.isin(candidates, list(positives)).astype(np.int32)
 
         hit_rates.append(hit_rate_at_k(true_ratings, preds, k))
         ndcgs.append(ndcg_at_k(true_ratings, preds, k))

@@ -1,7 +1,6 @@
+import os
 import urllib.request
 import zipfile
-import os
-import sys
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
 ML_1M_URL = "https://files.grouplens.org/datasets/movielens/ml-1m.zip"
@@ -23,15 +22,17 @@ def download_movielens_1m(force=False):
     if not os.path.exists(zip_path):
         print(f"Trying to download from {ML_1M_URL}...")
         try:
-            req = urllib.request.Request(ML_1M_URL, headers={"User-Agent": "Mozilla/5.0"})
+            req = urllib.request.Request(
+                ML_1M_URL, headers={"User-Agent": "Mozilla/5.0"}
+            )
             resp = urllib.request.urlopen(req, timeout=30)
             with open(zip_path, "wb") as f:
                 f.write(resp.read())
             print("Download complete.")
-        except Exception as e:
-            print(f"Download failed: {e}")
-            print("Creating embedded real movie dataset instead...")
-            return _use_real_movies()
+        except OSError as e:
+            raise RuntimeError(
+                "MovieLens download failed; check network or supply data/ml-1m"
+            ) from e
 
     print("Extracting...")
     try:
@@ -39,15 +40,8 @@ def download_movielens_1m(force=False):
             zf.extractall(DATA_DIR)
         print(f"Extracted to {ML_1M_DIR}")
         return ML_1M_DIR
-    except Exception as e:
-        print(f"Extraction failed: {e}")
-        print("Creating embedded real movie dataset instead...")
-        return _use_real_movies()
-
-
-def _use_real_movies():
-    from data.real_movies import create_real_dataset
-    return create_real_dataset()
+    except (OSError, zipfile.BadZipFile) as e:
+        raise RuntimeError("Invalid MovieLens archive; check data/ml-1m.zip") from e
 
 
 def get_file_paths(data_dir=None):

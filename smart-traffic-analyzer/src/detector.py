@@ -9,10 +9,9 @@ the vehicle categories relevant for traffic analysis, returning them in the
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from ultralytics import YOLO
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +50,8 @@ class VehicleDetector:
             raise ValueError(f"confidence must be in (0, 1), got {confidence}")
         self.confidence: float = confidence
         self.device: Optional[str] = device
+        from ultralytics import YOLO
+
         self.model: YOLO = YOLO(model_path)
         logger.info("Loaded YOLO model '%s' (device=%s)", model_path, device or "auto")
 

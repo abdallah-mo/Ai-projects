@@ -1,7 +1,7 @@
-import pandas as pd
-import numpy as np
-from sklearn.model_selection import train_test_split
 import os
+
+import numpy as np
+import pandas as pd
 
 
 def load_ratings(ratings_path):
@@ -12,7 +12,9 @@ def load_ratings(ratings_path):
 
 def load_movies(movies_path):
     names = ["movie_id", "title", "genres"]
-    df = pd.read_csv(movies_path, sep="::", names=names, engine="python", encoding="ISO-8859-1")
+    df = pd.read_csv(
+        movies_path, sep="::", names=names, engine="python", encoding="ISO-8859-1"
+    )
     df["genre_list"] = df["genres"].str.split("|")
     return df
 
@@ -59,15 +61,17 @@ def negative_sampling(positive_df, num_items, num_negatives=4, seed=42):
         if len(neg_candidates) == 0:
             continue
 
-        sampled = rng.choice(neg_candidates, size=min(num_negatives, len(neg_candidates)), replace=False)
+        sampled = rng.choice(
+            neg_candidates, size=min(num_negatives, len(neg_candidates)), replace=False
+        )
         for item_idx in sampled:
             neg_rows.append({"user_idx": user_idx, "item_idx": item_idx, "rating": 0})
 
-    neg_df = pd.DataFrame(neg_rows)
+    neg_df = pd.DataFrame(neg_rows, columns=["user_idx", "item_idx", "rating"])
     return neg_df
 
 
-def prepare_data(ratings_path, movies_path, users_path=None, test_size=0.2, num_negatives=4, seed=42):
+def prepare_data(ratings_path, movies_path, users_path=None, num_negatives=4, seed=42):
     print("Loading ratings...")
     ratings = load_ratings(ratings_path)
 
@@ -95,25 +99,30 @@ def prepare_data(ratings_path, movies_path, users_path=None, test_size=0.2, num_
 
     positive = ratings[ratings["rating"] == 1].reset_index(drop=True)
 
-    train_pos, test_pos = train_test_split(
-        positive, test_size=test_size, random_state=seed, stratify=positive["user_idx"]
+    positive = positive.sort_values(
+        ["user_idx", "timestamp", "item_idx"]
+    ).drop_duplicates(["user_idx", "item_idx"], keep="last")
+    positive = positive[positive.groupby("user_idx")["item_idx"].transform("size") >= 3]
+    if positive.empty:
+        raise ValueError("Need at least one user with three distinct positive items")
+    position = positive.groupby("user_idx").cumcount(ascending=False)
+    test_df = positive[position == 0]
+    val_pos = positive[position == 1]
+    train_pos = positive[position >= 2]
+    negatives = negative_sampling(positive, num_items, num_negatives + 1, seed)
+    is_val = negatives.groupby("user_idx").cumcount() == 0
+    train_df = pd.concat([train_pos, negatives[~is_val]], ignore_index=True).sample(
+        frac=1, random_state=seed
     )
-
-    print(f"Positive train: {len(train_pos)}, Positive test: {len(test_pos)}")
-
-    train_neg = negative_sampling(train_pos, num_items, num_negatives, seed)
-    test_neg = negative_sampling(test_pos, num_items, num_negatives, seed)
-
-    train_df = pd.concat([train_pos, train_neg], ignore_index=True)
-    test_df = pd.concat([test_pos, test_neg], ignore_index=True)
-
-    train_df = train_df.sample(frac=1, random_state=seed).reset_index(drop=True)
-    test_df = test_df.sample(frac=1, random_state=seed).reset_index(drop=True)
+    validation = pd.concat([val_pos, negatives[is_val]], ignore_index=True)
+    seen = positive[position > 0].groupby("user_idx")["item_idx"].agg(set).to_dict()
 
     print(f"Train samples: {len(train_df)}, Test samples: {len(test_df)}")
 
     data = {
         "train": train_df,
+        "validation": validation,
+        "seen": seen,
         "test": test_df,
         "movies": movies,
         "users": users,
@@ -135,6 +144,7 @@ if __name__ == "__main__":
 
     if not os.path.exists(ratings_path):
         from data.download import download_movielens_1m
+
         data_dir = download_movielens_1m()
         ratings_path = os.path.join(data_dir, "ratings.dat")
         movies_path = os.path.join(data_dir, "movies.dat")

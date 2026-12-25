@@ -1,138 +1,44 @@
-# 🚦 Real-time Smart Traffic Analyzer
+# Smart Traffic Analyzer
 
-![CI](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-traffic.yml/badge.svg)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-FFDE59)
-![DeepSORT](https://img.shields.io/badge/Tracking-DeepSORT-8A2BE2)
-![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)
+[![Traffic geometry](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-traffic.yml/badge.svg)](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-traffic.yml)
 
-Detect, track, count and measure the speed of vehicles in any video — through an
-**interactive Streamlit dashboard** or a **command-line pipeline**.
-
-> Upload a traffic video → watch live bounding boxes with persistent IDs → see
-> vehicles counted as they cross a virtual line, with real-time speed estimates
-> and density KPIs → download the results as CSV.
-
----
-
-## ✨ Features
-
-| | Feature | Description |
-|---|---|---|
-| 🎯 | **Vehicle detection** | YOLOv8/v11 (Ultralytics) filtered to cars, motorcycles, buses and trucks (COCO classes 2/3/5/7) |
-| 🔖 | **Persistent tracking** | DeepSORT assigns a stable ID to every vehicle, surviving short occlusions (`max_age=30`, `n_init=3`) |
-| 🚧 | **Virtual-line counting** | Per-class counts triggered by each track's *bottom-center* crossing a configurable horizontal line — no double counting |
-| ⚡ | **Speed estimation** | Frame-to-frame displacement converted to km/h via a calibrable pixels-per-meter scale, smoothed over a rolling window |
-| 📊 | **Live KPIs** | Total counted, average speed at the line, and on-screen density — updated every frame |
-| 🎛️ | **Interactive dashboard** | Streamlit UI: upload video, tune model / confidence / line position / scene scale from the sidebar, stop mid-analysis |
-| 💾 | **CSV export** | One click downloads every crossing event (ID, class, speed) |
-| 🖥️ | **CLI pipeline** | Same engine headless: writes an annotated output video + terminal statistics |
-
-## 🧠 How it works
+Study vehicle crossings in fixed-camera video using a CLI (`main.py`) or Streamlit dashboard (`app.py`). This public baseline demonstrates the pipeline. Accuracy and throughput are unverified.
 
 ```mermaid
 flowchart LR
-    A[Video frames] --> B[YOLO detection<br/>vehicles only]
-    B --> C[DeepSORT tracker<br/>stable IDs]
-    C --> D{Bottom-center<br/>crosses line?}
-    D -- yes --> E[Count + record speed]
-    D -- no --> F[Continue tracking]
-    E --> G[Annotated frame + KPIs]
-    F --> G
+  V[OpenCV frames] --> Y[YOLO vehicle boxes]
+  Y --> T[DeepSORT track IDs]
+  T --> B[Bottom center crosses horizontal line]
+  B --> C[Count once per ID]
+  T --> S[Center displacement and rolling speed]
+  S --> A[Annotated frames]
+  C --> A
 ```
 
-**Counting logic** — a vehicle is counted exactly once, when its bounding-box
-bottom-center moves from above to below the virtual line between two frames.
-A vehicle sitting still on the line never inflates the count.
+## Offline geometry demo
 
-**Speed logic** — `speed = (pixel displacement ÷ pixels-per-meter) × fps × 3.6`,
-averaged over a 5-frame rolling window to suppress jitter.
+From this directory in a fresh Python 3.11 environment:
 
-## 📦 Installation
-
-Requires **Python 3.10+**.
-
-```bash
-git clone https://github.com/abdallah-mo/Ai-projects.git
-cd Ai-projects/smart-traffic-analyzer
-
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# Linux / macOS
-source .venv/bin/activate
-
-pip install -r requirements.txt
+```sh
+python -m pip install numpy opencv-python pytest
+python -m pytest tests -q
+python -c "from src.utils import calculate_speed; print(calculate_speed((0,0),(3,4),20,10))"
 ```
 
-The YOLO weights (`yolov8n.pt` ≈ 6 MB) download automatically on first run.
+Expected: `36.0` km/h. Five pixels per frame at 20 FPS and **10 pixels per metre** give 10 m/s. Calibrate using a known distance at road level. The CLI uses `--pixel-to-meter` for this scale and `--line-y` for relative line height. In image coordinates y increases downward. Downward crossings move from y ≤ line to y > line. A stationary point on the line adds nothing.
 
-## 🚀 Usage
+`src/detector.py` filters cars, motorcycles, buses and trucks. `src/tracker.py` associates detections. `src/utils.py` handles geometry and drawing. Full video use requires `requirements.txt`, a rights-cleared video, compatible weights and a review of [Ultralytics licensing](https://www.ultralytics.com/license). Tests instantiate neither detector nor tracker. MIT covers original repository code; other software, footage and weights retain their own terms.
 
-### Interactive dashboard (recommended)
+## Evaluation plan
 
-```bash
-streamlit run app.py
-```
+Freeze the code revision, model checksum, thresholds, line, camera scale, device and frame sampling. Hold out complete camera scenes and independently label boxes, persistent identities and crossing events. Compare against a fixed detector and tracker baseline on the same scenes.
 
-Then in your browser:
+| Question | Measurement |
+| --- | --- |
+| Are vehicles detected? | Per-class AP and mAP at IoU 0.50:0.95 |
+| Do identities persist? | IDF1, HOTA and ID switches |
+| Do counts agree? | Absolute error per class and clip, MAE across clips; report zero-count clips separately for relative errors |
+| Is speed credible? | MAE against independent calibrated references, by distance zone |
+| What is the cost? | Warm-up policy, p50/p95 end-to-end frame latency and FPS at fixed resolution |
 
-1. **Upload** a video (.mp4, .avi, .mov, .mkv) from the sidebar
-2. Tune the sliders — model size, confidence, line position, scene scale
-3. Watch the annotated stream with live KPIs
-4. **Download results as CSV** when finished
-
-### Command-line pipeline
-
-```bash
-python main.py --video traffic.mp4 --output outputs/annotated.mp4
-```
-
-Full options:
-
-| Flag | Default | Description |
-|---|---|---|
-| `--video` | *(required)* | Input video path |
-| `--output` | `outputs/output.mp4` | Annotated output video |
-| `--model` | `yolov8n.pt` | Any Ultralytics weights name/path |
-| `--confidence` | `0.4` | Detection confidence threshold |
-| `--line-y` | `0.6` | Line position as fraction of frame height |
-| `--pixel-to-meter` | `10.0` | Scene scale for speed calibration |
-| `--device` | auto | e.g. `cpu` or `cuda:0` |
-| `--show` | off | Live OpenCV preview window (press `q` to quit) |
-
-## 🗂️ Project structure
-
-```text
-smart-traffic-analyzer/
-├── app.py               # Streamlit interactive dashboard
-├── main.py              # CLI pipeline (argparse)
-├── requirements.txt     # Dependencies
-├── src/
-│   ├── detector.py      # VehicleDetector — YOLO inference, vehicle filtering
-│   ├── tracker.py       # VehicleTracker — DeepSORT wrapper
-│   └── utils.py         # Line crossing, speed math, frame annotation
-└── outputs/             # Runtime artifacts (gitignored)
-```
-
-## ⚙️ Tips for good results
-
-- **Line position**: place it where vehicles fully pass (e.g. 0.6 of frame height)
-- **Speed accuracy**: calibrate *pixels per meter* against something known in the scene (lane width ≈ 3.5 m)
-- **Crowded scenes**: raise confidence (0.5–0.6) to reduce false detections
-- **Faster processing**: stick with `yolov8n`; switch to `yolov8m`/`yolo11s` for accuracy
-
-## 🛠️ Tech stack
-
-[Ultralytics YOLOv8/v11](https://docs.ultralytics.com/) ·
-[deep-sort-realtime](https://github.com/levan92/deep_sort_realtime) ·
-[OpenCV](https://opencv.org/) ·
-[Streamlit](https://streamlit.io/) ·
-numpy · pandas
-
----
-
-Part of [Ai-projects](https://github.com/abdallah-mo/Ai-projects) 📁
+Perspective, dropped frames, occlusion and track fragmentation can distort speed or double-count vehicles. A single scene scale is unsuitable for enforcement. No benchmark numbers are claimed.

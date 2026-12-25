@@ -12,3 +12,8 @@ ml-1m/
 ml-latest-small/
 .vscode/
 .idea/
+.venv/
+*.keras
+.coverage*
+.pytest_cache/
+.ruff_cache/

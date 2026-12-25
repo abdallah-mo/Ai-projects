@@ -4,15 +4,16 @@ from contextlib import asynccontextmanager
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
+from typing import List
+
+import tensorflow as tf
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
-from typing import List
-import tensorflow as tf
 
-from src.recommender import MovieRecommender
-from src.genre_recommender import GenreRecommender
-from src.preprocessing import create_mappings, load_ratings, load_movies
 from data.download import download_movielens_1m
+from src.genre_recommender import GenreRecommender
+from src.preprocessing import create_mappings, load_movies, load_ratings
+from src.recommender import MovieRecommender
 
 recommender = None
 genre_recommender = None
@@ -28,7 +29,9 @@ async def lifespan(app: FastAPI):
     ratings_path = os.path.join(data_dir, "ratings.dat")
     movies_path = os.path.join(data_dir, "movies.dat")
 
-    models_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models")
+    models_dir = os.getenv("MODELS_DIR") or os.path.join(
+        os.path.dirname(os.path.dirname(__file__)), "models"
+    )
     model_path = os.path.join(models_dir, "ncf_final.keras")
 
     movies_df = load_movies(movies_path)
@@ -38,10 +41,18 @@ async def lifespan(app: FastAPI):
 
     if os.path.exists(model_path):
         print(f"Loading model from {model_path}...")
-        model = tf.keras.models.load_model(model_path)
+        model = tf.keras.models.load_model(model_path, compile=False)
         print("Model loaded successfully!")
 
-        recommender = MovieRecommender(model, movies_df, user_to_idx, item_to_idx, idx_to_user, idx_to_item, ratings_path)
+        recommender = MovieRecommender(
+            model,
+            movies_df,
+            user_to_idx,
+            item_to_idx,
+            idx_to_user,
+            idx_to_item,
+            ratings_path,
+        )
     else:
         print(f"WARNING: Model not found at {model_path}")
         print("Please run src/train.py first to train the model.")
@@ -126,7 +137,9 @@ def read_root():
 @app.get("/recommend/{user_id}", response_model=RecommendResponse)
 def get_recommendations(user_id: int, top_k: int = Query(10, ge=1, le=50)):
     if recommender is None:
-        raise HTTPException(status_code=503, detail="Model not loaded. Train the model first.")
+        raise HTTPException(
+            status_code=503, detail="Model not loaded. Train the model first."
+        )
 
     recommendations = recommender.recommend_for_user(user_id, top_k=top_k)
 
@@ -143,7 +156,9 @@ def get_recommendations(user_id: int, top_k: int = Query(10, ge=1, le=50)):
 @app.get("/similar/{movie_id}", response_model=SimilarResponse)
 def get_similar_movies(movie_id: int, top_k: int = Query(5, ge=1, le=20)):
     if recommender is None:
-        raise HTTPException(status_code=503, detail="Model not loaded. Train the model first.")
+        raise HTTPException(
+            status_code=503, detail="Model not loaded. Train the model first."
+        )
 
     if movie_id not in data_cache["item_to_idx"]:
         raise HTTPException(status_code=404, detail=f"Movie {movie_id} not found")
@@ -160,11 +175,15 @@ def get_similar_movies(movie_id: int, top_k: int = Query(5, ge=1, le=20)):
 
 
 @app.get("/category/{genre}", response_model=CategoryResponse)
-def get_category(genre: str, top_k: int = Query(10, ge=1, le=50), min_ratings: int = Query(0, ge=0)):
+def get_category(
+    genre: str, top_k: int = Query(10, ge=1, le=50), min_ratings: int = Query(0, ge=0)
+):
     if genre_recommender is None:
         raise HTTPException(status_code=503, detail="Genre recommender not loaded.")
 
-    result = genre_recommender.get_top_by_genre(genre, top_k=top_k, min_ratings=min_ratings)
+    result = genre_recommender.get_top_by_genre(
+        genre, top_k=top_k, min_ratings=min_ratings
+    )
 
     if "error" in result:
         raise HTTPException(status_code=404, detail=result["error"])

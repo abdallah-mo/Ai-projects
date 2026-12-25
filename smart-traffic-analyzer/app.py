@@ -65,17 +65,30 @@ def render_sidebar() -> Optional[dict]:
         st.header("⚙️ Configuration")
         uploaded = st.file_uploader("Upload a video", type=["mp4", "avi", "mov", "mkv"])
 
-        model_label = st.selectbox("YOLO model size", list(MODEL_CHOICES.keys()), index=0)
+        model_label = st.selectbox(
+            "YOLO model size", list(MODEL_CHOICES.keys()), index=0
+        )
         confidence = st.slider(
-            "Detection confidence", min_value=0.05, max_value=0.95, value=0.4, step=0.05,
+            "Detection confidence",
+            min_value=0.05,
+            max_value=0.95,
+            value=0.4,
+            step=0.05,
             help="Lower = more detections (noisier), higher = fewer but more certain.",
         )
         line_frac = st.slider(
-            "Virtual counting line position (line_y)", 0.1, 0.9, 0.6, 0.05,
+            "Virtual counting line position (line_y)",
+            0.1,
+            0.9,
+            0.6,
+            0.05,
             help="Horizontal line, as a fraction of the frame height.",
         )
         pixel_to_meter = st.number_input(
-            "Scene scale (pixels per meter)", min_value=0.5, value=10.0, step=0.5,
+            "Scene scale (pixels per meter)",
+            min_value=0.5,
+            value=10.0,
+            step=0.5,
             help="Calibrate so speeds look realistic for your camera angle.",
         )
         stop_requested = st.checkbox("⏹ Stop analysis", value=False)
@@ -110,7 +123,9 @@ def analyze_video(config: dict) -> None:
 
     prev_centers: Dict[int, tuple] = {}
     prev_bottoms: Dict[int, tuple] = {}
-    speed_history: Dict[int, deque] = defaultdict(lambda: deque(maxlen=SPEED_SMOOTHING_WINDOW))
+    speed_history: Dict[int, deque] = defaultdict(
+        lambda: deque(maxlen=SPEED_SMOOTHING_WINDOW)
+    )
     crossed_ids: Set[int] = set()
     counts: Counter = Counter()
     crossing_speeds = []  # (track_id, class, km/h) captured at crossing time
@@ -147,13 +162,19 @@ def analyze_video(config: dict) -> None:
                 curr_c = center(track["bbox"])
                 curr_b = bottom_center(track["bbox"])
 
-                speed_kmh = calculate_speed(prev_centers.get(tid), curr_c, fps, config["pixel_to_meter"])
+                speed_kmh = calculate_speed(
+                    prev_centers.get(tid), curr_c, fps, config["pixel_to_meter"]
+                )
                 track["speed_kmh"] = smooth_speed(speed_history[tid], speed_kmh)
 
-                if tid not in crossed_ids and is_crossing_line(prev_bottoms.get(tid), curr_b, line_y_px):
+                if tid not in crossed_ids and is_crossing_line(
+                    prev_bottoms.get(tid), curr_b, line_y_px
+                ):
                     crossed_ids.add(tid)
                     counts[class_name(track["class_id"])] += 1
-                    crossing_speeds.append((tid, class_name(track["class_id"]), track["speed_kmh"]))
+                    crossing_speeds.append(
+                        (tid, class_name(track["class_id"]), track["speed_kmh"])
+                    )
 
                 prev_centers[tid] = curr_c
                 prev_bottoms[tid] = curr_b
@@ -168,21 +189,29 @@ def analyze_video(config: dict) -> None:
 
             # Render annotated frame + KPIs.
             rgb_frame = cv2.cvtColor(
-                draw_annotations(frame, annotated_tracks, crossed_ids, counts, line_y_px),
+                draw_annotations(
+                    frame, annotated_tracks, crossed_ids, counts, line_y_px
+                ),
                 cv2.COLOR_BGR2RGB,
             )
             frame_slot.image(rgb_frame, channels="RGB", width="stretch")
 
             total = sum(counts.values())
-            avg_speed = sum(s for _, _, s in crossing_speeds) / len(crossing_speeds) if crossing_speeds else 0.0
+            avg_speed = (
+                sum(s for _, _, s in crossing_speeds) / len(crossing_speeds)
+                if crossing_speeds
+                else 0.0
+            )
             kpi_counted.metric("🚗 Total Cars Counted", f"{total}")
             kpi_speed.metric("⚡ Avg Estimated Speed", f"{avg_speed:.1f} km/h")
             kpi_density.metric("🛣️ Current Density", f"{active_tracks} vehicles")
 
             frame_idx += 1
             if total_frames:
-                progress.progress(min(frame_idx / total_frames, 1.0),
-                                  text=f"Processing frame {frame_idx}/{total_frames}")
+                progress.progress(
+                    min(frame_idx / total_frames, 1.0),
+                    text=f"Processing frame {frame_idx}/{total_frames}",
+                )
             ok, frame = cap.read()
     finally:
         elapsed = time.perf_counter() - start_time
@@ -196,7 +225,9 @@ def analyze_video(config: dict) -> None:
     st.subheader(f"📊 Session summary ({sum(counts.values())} vehicles counted)")
 
     if crossing_speeds:
-        df = pd.DataFrame(crossing_speeds, columns=["Track ID", "Class", "Speed (km/h)"])
+        df = pd.DataFrame(
+            crossing_speeds, columns=["Track ID", "Class", "Speed (km/h)"]
+        )
         st.dataframe(df, width="stretch")
         st.download_button(
             "Download results as CSV",
@@ -205,12 +236,16 @@ def analyze_video(config: dict) -> None:
             mime="text/csv",
         )
     else:
-        st.info("No vehicles crossed the counting line yet — try lowering the line or the confidence threshold.")
+        st.info(
+            "No vehicles crossed the counting line yet — try lowering the line or the confidence threshold."
+        )
 
 
 def main() -> None:
     st.title("🚦 Real-time Smart Traffic Analyzer")
-    st.caption("Vehicle detection • tracking • virtual-line counting • speed estimation")
+    st.caption(
+        "Vehicle detection • tracking • virtual-line counting • speed estimation"
+    )
 
     config = render_sidebar()
     if config is None:
@@ -224,8 +259,16 @@ def main() -> None:
 def _placeholder_bytes() -> bytes:
     """Render a simple placeholder image telling users to upload a video."""
     img = np.full((300, 900, 3), 245, dtype=np.uint8)
-    cv2.putText(img, "Upload a video to start analysis", (90, 160),
-                cv2.FONT_HERSHEY_SIMPLEX, 1.1, (120, 120, 120), 2, cv2.LINE_AA)
+    cv2.putText(
+        img,
+        "Upload a video to start analysis",
+        (90, 160),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        1.1,
+        (120, 120, 120),
+        2,
+        cv2.LINE_AA,
+    )
     ok, buf = cv2.imencode(".png", cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
     if not ok:
         raise RuntimeError("Failed to encode placeholder image")

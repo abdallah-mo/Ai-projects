@@ -1,5 +1,6 @@
 import os
 import sys
+
 import numpy as np
 import tensorflow as tf
 
@@ -21,7 +22,7 @@ def test_model_creation():
 
 
 def test_model_prediction_shape():
-    tf.config.run_functions_eagerly(True)
+    tf.keras.utils.set_random_seed(42)
     model = build_model(num_users=100, num_items=50, embedding_size=16)
     user_input = np.array([[0], [1], [2]], dtype=np.int32)
     item_input = np.array([[10], [20], [30]], dtype=np.int32)
@@ -32,14 +33,18 @@ def test_model_prediction_shape():
 
 
 def test_model_training_step():
+    tf.keras.utils.set_random_seed(42)
     model = build_model(num_users=50, num_items=30, embedding_size=16)
     user_input = np.array([[0], [1], [2], [3]], dtype=np.int32)
     item_input = np.array([[5], [10], [15], [20]], dtype=np.int32)
     labels = np.array([1.0, 0.0, 1.0, 0.0], dtype=np.float32)
 
     history = model.fit(
-        [user_input, item_input], labels,
-        batch_size=2, epochs=2, verbose=0,
+        [user_input, item_input],
+        labels,
+        batch_size=2,
+        epochs=2,
+        verbose=0,
     )
 
     assert "loss" in history.history
