@@ -1,0 +1,10 @@
+.git
+.env*
+.venv
+models
+data/ml-1m*
+**/*.dat
+**/__pycache__
+*.zip
+*.keras
+.coverage*

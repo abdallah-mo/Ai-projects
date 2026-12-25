@@ -1,8 +1,9 @@
-import streamlit as st
-import requests
 import os
 
-API_BASE_URL = "http://localhost:8000"
+import requests
+import streamlit as st
+
+API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/")
 
 st.set_page_config(page_title="Movie Recommender", layout="wide")
 
@@ -30,7 +31,9 @@ with tab1:
     if st.button("Get Recommendations", type="primary"):
         with st.spinner("Loading..."):
             try:
-                r = requests.get(f"{API_BASE_URL}/recommend/{uid}", params={"top_k": k}, timeout=30)
+                r = requests.get(
+                    f"{API_BASE_URL}/recommend/{uid}", params={"top_k": k}, timeout=30
+                )
                 if r.status_code == 200:
                     data = r.json()
                     st.success(f"Top {data['top_k']} for User {data['user_id']}")
@@ -53,7 +56,9 @@ with tab2:
     if st.button("Find Similar", type="primary"):
         with st.spinner("Loading..."):
             try:
-                r = requests.get(f"{API_BASE_URL}/similar/{mid}", params={"top_k": k2}, timeout=30)
+                r = requests.get(
+                    f"{API_BASE_URL}/similar/{mid}", params={"top_k": k2}, timeout=30
+                )
                 if r.status_code == 200:
                     data = r.json()
                     st.success(f"Similar to {data['movie_title']}")
@@ -71,17 +76,27 @@ with tab2:
 with tab3:
     st.header("Browse by Genre")
     genres = fetch_genres()
-    g = st.selectbox("Genre", genres or ["Action"]) if genres else st.text_input("Genre", "Action")
+    g = (
+        st.selectbox("Genre", genres or ["Action"])
+        if genres
+        else st.text_input("Genre", "Action")
+    )
     k3 = st.slider("Count", 5, 50, 10, key="k3")
     mr = st.slider("Min ratings", 0, 200, 20, key="mr")
 
     if st.button("Show Movies", type="primary"):
         with st.spinner("Loading..."):
             try:
-                r = requests.get(f"{API_BASE_URL}/category/{g}", params={"top_k": k3, "min_ratings": mr}, timeout=30)
+                r = requests.get(
+                    f"{API_BASE_URL}/category/{g}",
+                    params={"top_k": k3, "min_ratings": mr},
+                    timeout=30,
+                )
                 if r.status_code == 200:
                     data = r.json()
-                    st.success(f"Top {data['top_k']} in {data['genre']} ({data['total_movies_in_genre']} movies)")
+                    st.success(
+                        f"Top {data['top_k']} in {data['genre']} ({data['total_movies_in_genre']} movies)"
+                    )
                     for i, m in enumerate(data["movies"], 1):
                         cols = st.columns([3, 1, 1])
                         cols[0].write(f"**#{i}** {m['title']}")

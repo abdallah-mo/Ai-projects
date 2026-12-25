@@ -1,6 +1,4 @@
 import pandas as pd
-import numpy as np
-import os
 
 
 class GenreRecommender:
@@ -12,10 +10,18 @@ class GenreRecommender:
 
     def _load_data(self):
         movie_names = ["movie_id", "title", "genres"]
-        movies = pd.read_csv(self.movies_path, sep="::", names=movie_names, engine="python", encoding="ISO-8859-1")
+        movies = pd.read_csv(
+            self.movies_path,
+            sep="::",
+            names=movie_names,
+            engine="python",
+            encoding="ISO-8859-1",
+        )
 
         rating_names = ["user_id", "movie_id", "rating", "timestamp"]
-        ratings = pd.read_csv(self.ratings_path, sep="::", names=rating_names, engine="python")
+        ratings = pd.read_csv(
+            self.ratings_path, sep="::", names=rating_names, engine="python"
+        )
 
         return movies, ratings
 
@@ -25,10 +31,14 @@ class GenreRecommender:
 
         movies["genre_list"] = movies["genres"].str.split("|")
 
-        rating_counts = ratings.groupby("movie_id")["rating"].agg(["count", "mean"]).reset_index()
+        rating_counts = (
+            ratings.groupby("movie_id")["rating"].agg(["count", "mean"]).reset_index()
+        )
         rating_counts.columns = ["movie_id", "rating_count", "avg_rating"]
 
-        movies_with_counts = movies.merge(rating_counts, on="movie_id", how="left").fillna(0)
+        movies_with_counts = movies.merge(
+            rating_counts, on="movie_id", how="left"
+        ).fillna(0)
 
         all_genres = set()
         for genres in movies["genre_list"]:
@@ -53,7 +63,11 @@ class GenreRecommender:
             if close_matches:
                 genre = close_matches[0]
             else:
-                return {"genre": genre, "error": f"Genre '{genre}' not found. Available: {', '.join(self.all_genres)}", "movies": []}
+                return {
+                    "genre": genre,
+                    "error": f"Genre '{genre}' not found. Available: {', '.join(self.all_genres)}",
+                    "movies": [],
+                }
 
         movies_df = self.genre_top_movies[genre]
 
@@ -64,13 +78,15 @@ class GenreRecommender:
 
         results = []
         for _, row in top_movies.iterrows():
-            results.append({
-                "movie_id": int(row["movie_id"]),
-                "title": row["title"],
-                "genres": row["genres"],
-                "rating_count": int(row["rating_count"]),
-                "avg_rating": round(float(row["avg_rating"]), 2),
-            })
+            results.append(
+                {
+                    "movie_id": int(row["movie_id"]),
+                    "title": row["title"],
+                    "genres": row["genres"],
+                    "rating_count": int(row["rating_count"]),
+                    "avg_rating": round(float(row["avg_rating"]), 2),
+                }
+            )
 
         return {
             "genre": genre,

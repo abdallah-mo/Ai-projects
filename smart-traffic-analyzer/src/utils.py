@@ -7,7 +7,6 @@ dashboard. This module must stay framework-free (no streamlit imports).
 from __future__ import annotations
 
 import math
-from collections import deque
 from typing import Any, Deque, Dict, Mapping, Optional, Sequence, Set, Tuple
 
 import cv2
@@ -17,14 +16,14 @@ from src.detector import class_name
 
 # BGR colors used when drawing per-class bounding boxes.
 CLASS_COLORS: Dict[int, Tuple[int, int, int]] = {
-    2: (80, 220, 60),     # car        -> green-ish
-    3: (255, 120, 0),     # motorcycle -> blue-ish
-    5: (30, 160, 255),    # bus        -> orange
-    7: (60, 60, 230),     # truck      -> red
+    2: (80, 220, 60),  # car        -> green-ish
+    3: (255, 120, 0),  # motorcycle -> blue-ish
+    5: (30, 160, 255),  # bus        -> orange
+    7: (60, 60, 230),  # truck      -> red
 }
 
-CROSSED_COLOR: Tuple[int, int, int] = (0, 255, 255)   # yellow for counted vehicles
-LINE_COLOR: Tuple[int, int, int] = (0, 215, 255)      # warm yellow virtual line
+CROSSED_COLOR: Tuple[int, int, int] = (0, 255, 255)  # yellow for counted vehicles
+LINE_COLOR: Tuple[int, int, int] = (0, 215, 255)  # warm yellow virtual line
 HUD_BG_COLOR: Tuple[int, int, int] = (30, 30, 30)
 HUD_FG_COLOR: Tuple[int, int, int] = (255, 255, 255)
 
@@ -99,12 +98,12 @@ def calculate_speed(
         pixel_to_meter_ratio: Scene scale in *pixels per meter*.
 
     Returns:
-        Approximate speed in km/h. Returns ``0.0`` when inputs are missing
-        or degenerate (new track, zero fps).
+        Approximate speed in km/h. Returns zero for a missing point.
+        Known positions require a positive finite frame rate and scale.
     """
     if prev_pos is None or curr_pos is None:
         return 0.0
-    if fps <= 0 or pixel_to_meter_ratio <= 0:
+    if not all(math.isfinite(x) and x > 0 for x in (fps, pixel_to_meter_ratio)):
         raise ValueError("fps and pixel_to_meter_ratio must be positive")
 
     displacement_px = math.hypot(curr_pos[0] - prev_pos[0], curr_pos[1] - prev_pos[1])
@@ -115,6 +114,8 @@ def calculate_speed(
 
 def smooth_speed(history: Deque[float], new_speed: float, window: int = 5) -> float:
     """Append ``new_speed`` to a bounded history and return its rolling mean."""
+    if window < 1:
+        raise ValueError("window must be positive")
     history.append(new_speed)
     while len(history) > window:
         history.popleft()
@@ -162,7 +163,11 @@ def _draw_hud(
     lines.append(f"on screen: {active_tracks}")
 
     padding, line_h, font_scale, thickness = 10, 22, 0.52, 1
-    panel_w = max(190, int(max(cv2.getTextSize(t, FONT, font_scale, thickness)[0][0] for t in lines)) + 2 * padding)
+    panel_w = max(
+        190,
+        int(max(cv2.getTextSize(t, FONT, font_scale, thickness)[0][0] for t in lines))
+        + 2 * padding,
+    )
     panel_h = padding * 2 + line_h * len(lines)
 
     overlay = frame.copy()
@@ -171,7 +176,9 @@ def _draw_hud(
 
     for i, text in enumerate(lines):
         pos = (padding, padding + line_h * (i + 1) - 8)
-        cv2.putText(frame, text, pos, FONT, font_scale, HUD_FG_COLOR, thickness, cv2.LINE_AA)
+        cv2.putText(
+            frame, text, pos, FONT, font_scale, HUD_FG_COLOR, thickness, cv2.LINE_AA
+        )
 
 
 def draw_annotations(
@@ -201,15 +208,23 @@ def draw_annotations(
     draw_dashed_line(annotated, (20, line_y), (width - 20, line_y), LINE_COLOR, 2)
     mid_x = width // 2
     cv2.arrowedLine(
-        annotated, (mid_x, int(line_y) - 14), (mid_x, int(line_y) + 14),
-        LINE_COLOR, 2, tipLength=0.35,
+        annotated,
+        (mid_x, int(line_y) - 14),
+        (mid_x, int(line_y) + 14),
+        LINE_COLOR,
+        2,
+        tipLength=0.35,
     )
 
     for track in tracks:
         track_id: int = track["track_id"]
         x1, y1, x2, y2 = (int(v) for v in track["bbox"])
         was_counted = track_id in crossed_ids
-        color = CROSSED_COLOR if was_counted else CLASS_COLORS.get(track["class_id"], HUD_FG_COLOR)
+        color = (
+            CROSSED_COLOR
+            if was_counted
+            else CLASS_COLORS.get(track["class_id"], HUD_FG_COLOR)
+        )
 
         cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
 
@@ -222,8 +237,16 @@ def draw_annotations(
 
         (tw, th), baseline = cv2.getTextSize(label, FONT, 0.45, 1)
         top = max(y1 - th - baseline - 6, 0)
-        cv2.rectangle(annotated, (x1, top), (x1 + tw + 6, top + th + baseline + 4), HUD_BG_COLOR, -1)
-        cv2.putText(annotated, label, (x1 + 3, top + th + 2), FONT, 0.45, color, 1, cv2.LINE_AA)
+        cv2.rectangle(
+            annotated,
+            (x1, top),
+            (x1 + tw + 6, top + th + baseline + 4),
+            HUD_BG_COLOR,
+            -1,
+        )
+        cv2.putText(
+            annotated, label, (x1 + 3, top + th + 2), FONT, 0.45, color, 1, cv2.LINE_AA
+        )
 
     _draw_hud(annotated, vehicle_counts, len(tracks))
     return annotated

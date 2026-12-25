@@ -1,125 +1,43 @@
 # Movie Recommendation System
 
-![CI](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-recommendation.yml/badge.svg)
-![License](https://img.shields.io/badge/License-MIT-green.svg)
-![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
-![TensorFlow](https://img.shields.io/badge/TensorFlow-2.21-FF6F00?logo=tensorflow&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.136-009688?logo=fastapi&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.54-FF4B4B?logo=streamlit&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)
+[![Movie ranking](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-recommendation.yml/badge.svg)](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-recommendation.yml)
 
-A deep learning-based movie recommendation system using **Neural Collaborative Filtering (NCF)** with a **FastAPI** backend and **Streamlit** frontend. Trained on the **MovieLens 1M** dataset.
+Explore three recommendation strategies: personalized neural ranking, similar items by embedding cosine similarity, and popular titles within a genre. FastAPI serves the results to a Streamlit client.
 
-## Architecture
-
-```
-User → FastAPI Backend → NCF Model → Recommendations
-                              ↓
-                     Streamlit Frontend
+```mermaid
+flowchart LR
+  D[MovieLens 1M] --> P[Preprocessing and ID maps]
+  P --> N[GMF and MLP training]
+  N --> E[Held-out ranking metrics]
+  N --> M[Local Keras model]
+  M --> A[FastAPI]
+  D --> G[Genre popularity] --> A
+  A --> U[Streamlit]
 ```
 
-The NCF model combines two collaborative filtering approaches:
-- **GMF (Generalized Matrix Factorization)** — learns user-item interactions via element-wise product
-- **MLP (Multi-Layer Perceptron)** — learns non-linear user-item interactions via dense layers
+## Quick start · Python 3.11
 
-Final prediction = `sigmoid(GMF_output + MLP_output)`
+In a fresh virtual environment in this directory:
 
-## Project Structure
-
-```
-├── api/
-│   └── main.py              # FastAPI application (REST endpoints)
-├── data/
-│   ├── download.py           # MovieLens 1M downloader
-│   └── real_movies.py        # Fallback real movie dataset
-├── frontend/
-│   └── app.py                # Streamlit UI
-├── models/
-│   └── ncf_final.keras       # Trained NCF model
-├── src/
-│   ├── preprocessing.py      # Data loading & negative sampling
-│   ├── model.py              # NCF model definition (Keras)
-│   ├── train.py              # Training loop
-│   ├── evaluate.py           # Hit Rate, NDCG, Precision, Recall
-│   ├── recommender.py        # Personalized recommendations
-│   └── genre_recommender.py  # Top movies by genre
-├── tests/
-│   ├── test_api.py           # API endpoint tests
-│   ├── test_model.py         # Model tests
-│   └── test_preprocessing.py # Data processing tests
-├── requirements.txt
-├── Dockerfile
-└── docker-compose.yml
+```sh
+python -m pip install -r requirements.txt
+python -m pytest tests -q
 ```
 
-## Features
+The tests create tiny synthetic ratings and a temporary Keras model, including API startup, exclusion of seen positives, response limits, training shape and a hand-computed ranking check. No dataset download or external keys required.
 
-- **Personalized Recommendations** — top-N movie suggestions for any user
-- **Similar Movies** — find movies with similar embeddings
-- **Genre Browsing** — top movies by genre, sorted by popularity
-- **REST API** — FastAPI with automatic OpenAPI docs at `/docs`
-- **Interactive UI** — Streamlit frontend with 3 tabs
+## Optional application workflow
 
-## Tech Stack
+Review the [MovieLens 1M terms](https://grouplens.org/datasets/movielens/1m/) first. `data/download.py` expects `ratings.dat`, `movies.dat` and `users.dat` in `data/ml-1m/` and attempts a download if incomplete. Never redistribute the data. Training and full serving require additional time and resources.
 
-| Component | Technology |
-|-----------|-----------|
-| Deep Learning | TensorFlow 2.21 / Keras 3.14 |
-| Backend | FastAPI 0.136 |
-| Frontend | Streamlit 1.54 |
-| Dataset | MovieLens 1M (1M ratings, 3,900+ movies) |
-| Metrics | Hit Rate@10, NDCG@10 |
+1. `python -m src.train` builds a local `models/ncf_final.keras`. Use trusted weights trained on the same ID mapping. Rebuild after changing data.
+2. `python -m uvicorn api.main:app` serves `/docs`, `/genres`, `/category/Action`, `/recommend/1` and `/similar/1`. Personalized and similarity endpoints return 503 without weights.
+3. In another shell run `python -m streamlit run frontend/app.py`. `API_BASE_URL` defaults to `http://localhost:8000`. Compose uses `http://api:8000` internally. `docker compose config --quiet` validates configuration; `docker compose up --build` starts both services locally after setup. No container runtime performance claim.
 
-## Setup & Usage
+## How scores are defined
 
-### 1. Install dependencies
+`src/preprocessing.py` maps sorted IDs from all ratings. Positives are ratings ≥4. Deduplicate user–item positives, keeping the latest; order by timestamp then item index. For users with at least three positives reserve the last for test, penultimate for validation, earlier positives for training. Sample up to five other items per eligible user without replacement (seed 42), one for validation and up to four for training. Lower ratings can be negatives. `src/train.py` uses validation loss for early stopping.
 
-```bash
-pip install -r requirements.txt
-```
+`src/evaluate.py` ranks the full mapped catalog excluding earlier positives. Macro-average user metrics at K=10: Hit Rate indicates whether the held-out item appears; Recall is the fraction of held-out positives recovered (identical here); NDCG gives `1/log2(rank+1)` for a hit at one-based rank and zero otherwise. Catalog IDs include future observations; this is a retrospective warm-user protocol. No cold-start performance is established.
 
-### 2. Train the model
-
-```bash
-python src/train.py
-```
-
-### 3. Start the API
-
-```bash
-uvicorn api.main:app --port 8000
-```
-
-### 4. Start the frontend (new terminal)
-
-```bash
-streamlit run frontend/app.py --server.port 8501
-```
-
-Open **http://localhost:8501** in your browser.
-
-### Docker
-
-```bash
-docker-compose up --build
-```
-
-## API Endpoints
-
-| Endpoint | Description |
-|----------|-------------|
-| `GET /` | API info |
-| `GET /recommend/{user_id}?top_k=10` | Recommendations for a user |
-| `GET /similar/{movie_id}?top_k=5` | Similar movies |
-| `GET /category/{genre}?top_k=10` | Movies by genre |
-| `GET /genres` | List all genres |
-
-## Performance
-
-- **Loss:** 0.246 (train), 0.787 (validation)
-- **Hit Rate@10:** competitive with published NCF results on MovieLens 1M
-- Training uses binary cross-entropy with negative sampling (4:1 negative:positive ratio)
-
-## License
-
-MIT
+**Evidence pending:** no verified MovieLens scores. Compare with a training-only popularity baseline using identical candidates and record dataset and weights checksums, code revision, eligible user count, environment and seeds before reporting results. Synthetic assertions validate arithmetic only. MIT applies to repository code, separately from data and model terms.

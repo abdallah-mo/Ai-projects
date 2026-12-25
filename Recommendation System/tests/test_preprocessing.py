@@ -1,23 +1,25 @@
 import os
 import sys
+
 import pandas as pd
-import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from src.preprocessing import (
-    load_ratings,
-    load_movies,
     binarize_ratings,
     create_mappings,
     encode_interactions,
+    load_movies,
+    load_ratings,
     negative_sampling,
 )
 
 
 def test_load_ratings(tmp_path):
     ratings_file = tmp_path / "ratings.dat"
-    ratings_file.write_text("1::1::5::978300760\n1::2::3::978302109\n2::1::4::978301368\n")
+    ratings_file.write_text(
+        "1::1::5::978300760\n1::2::3::978302109\n2::1::4::978301368\n"
+    )
 
     df = load_ratings(str(ratings_file))
     assert len(df) == 3
@@ -27,7 +29,10 @@ def test_load_ratings(tmp_path):
 
 def test_load_movies(tmp_path):
     movies_file = tmp_path / "movies.dat"
-    movies_file.write_text("1::Toy Story (1995)::Animation|Children|Comedy\n2::Jumanji (1995)::Adventure|Children|Fantasy\n", encoding="ISO-8859-1")
+    movies_file.write_text(
+        "1::Toy Story (1995)::Animation|Children|Comedy\n2::Jumanji (1995)::Adventure|Children|Fantasy\n",
+        encoding="ISO-8859-1",
+    )
 
     df = load_movies(str(movies_file))
     assert len(df) == 2
@@ -36,23 +41,27 @@ def test_load_movies(tmp_path):
 
 
 def test_binarize_ratings():
-    df = pd.DataFrame({
-        "user_id": [1, 1, 2],
-        "movie_id": [1, 2, 1],
-        "rating": [5, 3, 4],
-        "timestamp": [100, 200, 300],
-    })
+    df = pd.DataFrame(
+        {
+            "user_id": [1, 1, 2],
+            "movie_id": [1, 2, 1],
+            "rating": [5, 3, 4],
+            "timestamp": [100, 200, 300],
+        }
+    )
 
     result = binarize_ratings(df, threshold=4)
     assert list(result["rating"]) == [1, 0, 1]
 
 
 def test_create_mappings():
-    df = pd.DataFrame({
-        "user_id": [1, 1, 2],
-        "movie_id": [1, 2, 1],
-        "rating": [5, 3, 4],
-    })
+    df = pd.DataFrame(
+        {
+            "user_id": [1, 1, 2],
+            "movie_id": [1, 2, 1],
+            "rating": [5, 3, 4],
+        }
+    )
 
     user_to_idx, item_to_idx, idx_to_user, idx_to_item = create_mappings(df)
 
@@ -67,11 +76,13 @@ def test_create_mappings():
 
 
 def test_encode_interactions():
-    df = pd.DataFrame({
-        "user_id": [1, 2],
-        "movie_id": [1, 2],
-        "rating": [5, 4],
-    })
+    df = pd.DataFrame(
+        {
+            "user_id": [1, 2],
+            "movie_id": [1, 2],
+            "rating": [5, 4],
+        }
+    )
     user_to_idx = {1: 0, 2: 1}
     item_to_idx = {1: 0, 2: 1}
 
@@ -81,11 +92,13 @@ def test_encode_interactions():
 
 
 def test_negative_sampling():
-    positive_df = pd.DataFrame({
-        "user_idx": [0, 0, 1],
-        "item_idx": [1, 3, 5],
-        "rating": [1, 1, 1],
-    })
+    positive_df = pd.DataFrame(
+        {
+            "user_idx": [0, 0, 1],
+            "item_idx": [1, 3, 5],
+            "rating": [1, 1, 1],
+        }
+    )
 
     neg_df = negative_sampling(positive_df, num_items=10, num_negatives=2, seed=42)
 

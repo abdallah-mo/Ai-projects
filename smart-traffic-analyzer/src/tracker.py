@@ -10,7 +10,6 @@ import logging
 from typing import Any, Dict, List, Sequence
 
 import numpy as np
-from deep_sort_realtime.deepsort_tracker import DeepSort
 
 from src.detector import Detection
 
@@ -40,10 +39,16 @@ class VehicleTracker:
         max_age: int = 30,
         n_init: int = 3,
     ) -> None:
-        self.tracker = DeepSort(max_age=max_age, n_init=n_init)
-        logger.info("Initialized DeepSORT tracker (max_age=%d, n_init=%d)", max_age, n_init)
+        from deep_sort_realtime.deepsort_tracker import DeepSort
 
-    def update(self, detections: Sequence[Detection], frame: np.ndarray) -> List[Dict[str, Any]]:
+        self.tracker = DeepSort(max_age=max_age, n_init=n_init)
+        logger.info(
+            "Initialized DeepSORT tracker (max_age=%d, n_init=%d)", max_age, n_init
+        )
+
+    def update(
+        self, detections: Sequence[Detection], frame: np.ndarray
+    ) -> List[Dict[str, Any]]:
         """Advance the tracker by one frame.
 
         Args:

@@ -30,7 +30,9 @@ from src.utils import (
     smooth_speed,
 )
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
 logger = logging.getLogger("traffic-analyzer")
 
 FOURCC_BY_EXT = {".mp4": "mp4v", ".avi": "XVID", ".mov": "mp4v", ".mkv": "mp4v"}
@@ -44,9 +46,15 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("--video", required=True, help="Path to the input video file")
-    parser.add_argument("--output", default="outputs/output.mp4", help="Annotated output video path")
-    parser.add_argument("--model", default="yolov8n.pt", help="YOLO model weights (path or hub name)")
-    parser.add_argument("--confidence", type=float, default=0.4, help="Detection confidence threshold")
+    parser.add_argument(
+        "--output", default="outputs/output.mp4", help="Annotated output video path"
+    )
+    parser.add_argument(
+        "--model", default="yolov8n.pt", help="YOLO model weights (path or hub name)"
+    )
+    parser.add_argument(
+        "--confidence", type=float, default=0.4, help="Detection confidence threshold"
+    )
     parser.add_argument(
         "--line-y",
         type=float,
@@ -59,21 +67,35 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         default=10.0,
         help="Scene scale in pixels per meter (used for speed estimation)",
     )
-    parser.add_argument("--device", default=None, help="Torch device, e.g. 'cpu' or 'cuda:0'")
-    parser.add_argument("--show", action="store_true", help="Display frames in an OpenCV preview window")
+    parser.add_argument(
+        "--device", default=None, help="Torch device, e.g. 'cpu' or 'cuda:0'"
+    )
+    parser.add_argument(
+        "--show", action="store_true", help="Display frames in an OpenCV preview window"
+    )
     return parser.parse_args(argv)
 
 
 def open_writer(path: str, fps: float, width: int, height: int) -> cv2.VideoWriter:
     """Create a VideoWriter whose codec matches the output extension."""
     fourcc = FOURCC_BY_EXT.get(Path(path).suffix.lower(), "mp4v")
-    writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*fourcc), max(fps, 1.0), (width, height))
+    writer = cv2.VideoWriter(
+        path, cv2.VideoWriter_fourcc(*fourcc), max(fps, 1.0), (width, height)
+    )
     if not writer.isOpened():
-        raise RuntimeError(f"Failed to open VideoWriter for '{path}' ({width}x{height} @ {fps:.1f}fps)")
+        raise RuntimeError(
+            f"Failed to open VideoWriter for '{path}' ({width}x{height} @ {fps:.1f}fps)"
+        )
     return writer
 
 
-def print_summary(counts: Counter, crossing_speeds: List[float], elapsed: float, frames: int, fps: float) -> None:
+def print_summary(
+    counts: Counter,
+    crossing_speeds: List[float],
+    elapsed: float,
+    frames: int,
+    fps: float,
+) -> None:
     """Log final statistics to the terminal."""
     logger.info("=" * 56)
     logger.info("ANALYSIS COMPLETE")
@@ -83,9 +105,19 @@ def print_summary(counts: Counter, crossing_speeds: List[float], elapsed: float,
     logger.info("  %-12s %4d vehicles", "TOTAL", sum(counts.values()))
     if crossing_speeds:
         avg = sum(crossing_speeds) / len(crossing_speeds)
-        logger.info("  Avg speed at line : %5.1f km/h  (max %.1f km/h)", avg, max(crossing_speeds))
+        logger.info(
+            "  Avg speed at line : %5.1f km/h  (max %.1f km/h)",
+            avg,
+            max(crossing_speeds),
+        )
     wall_fps = frames / elapsed if elapsed > 0 else 0.0
-    logger.info("  Processed %d frames in %.1fs (pipeline %.1f FPS | source %.1f FPS)", frames, elapsed, wall_fps, fps)
+    logger.info(
+        "  Processed %d frames in %.1fs (pipeline %.1f FPS | source %.1f FPS)",
+        frames,
+        elapsed,
+        wall_fps,
+        fps,
+    )
     logger.info("=" * 56)
 
 
@@ -106,21 +138,32 @@ def run(args: argparse.Namespace) -> int:
     height, width = frame.shape[:2]
     line_y_px = float(max(1, min(int(args.line_y * height), height - 2)))
 
-    detector = VehicleDetector(model_path=args.model, confidence=args.confidence, device=args.device)
+    detector = VehicleDetector(
+        model_path=args.model, confidence=args.confidence, device=args.device
+    )
     tracker = VehicleTracker()
     writer = open_writer(args.output, fps, width, height)
 
     # Per-track state keyed by track id.
     prev_centers: Dict[int, tuple] = {}
     prev_bottoms: Dict[int, tuple] = {}
-    speed_history: Dict[int, deque] = defaultdict(lambda: deque(maxlen=SPEED_SMOOTHING_WINDOW))
+    speed_history: Dict[int, deque] = defaultdict(
+        lambda: deque(maxlen=SPEED_SMOOTHING_WINDOW)
+    )
     crossed_ids: Set[int] = set()
     counts: Counter = Counter()
     crossing_speeds: List[float] = []
 
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
-    logger.info("Input %dx%d @ %.1f FPS (%d frames) | line_y=%dpx (%.0f%%)",
-                width, height, fps, total_frames, line_y_px, args.line_y * 100)
+    logger.info(
+        "Input %dx%d @ %.1f FPS (%d frames) | line_y=%dpx (%.0f%%)",
+        width,
+        height,
+        fps,
+        total_frames,
+        line_y_px,
+        args.line_y * 100,
+    )
 
     start_time = time.perf_counter()
     frame_idx = 0
@@ -137,7 +180,9 @@ def run(args: argparse.Namespace) -> int:
                 curr_b = bottom_center(track["bbox"])
 
                 # Speed: displacement of the bbox center over one frame interval.
-                speed_kmh = calculate_speed(prev_centers.get(tid), curr_c, fps, args.pixel_to_meter)
+                speed_kmh = calculate_speed(
+                    prev_centers.get(tid), curr_c, fps, args.pixel_to_meter
+                )
                 track["speed_kmh"] = smooth_speed(speed_history[tid], speed_kmh)
 
                 # Counting: bottom-center crossing the virtual line (downward).
@@ -148,7 +193,9 @@ def run(args: argparse.Namespace) -> int:
                     name = class_name(track["class_id"])
                     counts[name] += 1
                     crossing_speeds.append(track["speed_kmh"])
-                    logger.info("Counted #%d (%s) at %.1f km/h", tid, name, track["speed_kmh"])
+                    logger.info(
+                        "Counted #%d (%s) at %.1f km/h", tid, name, track["speed_kmh"]
+                    )
 
                 prev_centers[tid] = curr_c
                 prev_bottoms[tid] = curr_b
@@ -161,7 +208,9 @@ def run(args: argparse.Namespace) -> int:
                 prev_bottoms.pop(stale, None)
                 speed_history.pop(stale, None)
 
-            annotated_frame = draw_annotations(frame, annotated_tracks, crossed_ids, counts, line_y_px)
+            annotated_frame = draw_annotations(
+                frame, annotated_tracks, crossed_ids, counts, line_y_px
+            )
             writer.write(annotated_frame)
 
             if args.show:
@@ -173,7 +222,13 @@ def run(args: argparse.Namespace) -> int:
             frame_idx += 1
             if frame_idx % 50 == 0:
                 done_pct = 100.0 * frame_idx / total_frames if total_frames else 0.0
-                logger.info("Frame %d/%s (%.0f%%) | counted=%d", frame_idx, total_frames or "?", done_pct, sum(counts.values()))
+                logger.info(
+                    "Frame %d/%s (%.0f%%) | counted=%d",
+                    frame_idx,
+                    total_frames or "?",
+                    done_pct,
+                    sum(counts.values()),
+                )
 
             ok, frame = cap.read()
     finally:
