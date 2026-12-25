@@ -1,5 +1,7 @@
 # Movie Recommendation System
 
+> [Standalone repository](https://github.com/abdallah-mo/movie-recommendation-system) · Please use it for new work and issues. This directory preserves the original project path. The historical model file has no verified evaluation record.
+
 [![Movie ranking](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-recommendation.yml/badge.svg)](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-recommendation.yml)
 
 Explore three recommendation strategies: personalized neural ranking, similar items by embedding cosine similarity, and popular titles within a genre. FastAPI serves the results to a Streamlit client.

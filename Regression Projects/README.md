@@ -1,5 +1,7 @@
 # Calories Burnt Prediction
 
+> [Standalone repository](https://github.com/abdallah-mo/calories-burnt-prediction) · Use it for new work and issues. This directory remains available for existing links and history.
+
 [![Calorie regression](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-calories.yml/badge.svg)](https://github.com/abdallah-mo/Ai-projects/actions/workflows/ci-calories.yml)
 
 Compare seven regression pipelines for estimating calories from exercise measurements. The Streamlit app supports data inspection, model selection, predictions and residual plots. Educational use only; estimates cannot guide clinical decisions.
