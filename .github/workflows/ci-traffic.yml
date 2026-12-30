@@ -2,14 +2,16 @@ name: Traffic geometry
 on: [push, pull_request]
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: smart-traffic-analyzer
 jobs:
   traffic:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: smart-traffic-analyzer
     steps:
       - uses: actions/checkout@v6
+        with:
+          sparse-checkout: smart-traffic-analyzer
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -21,3 +23,20 @@ jobs:
       - run: python -m black --check .
       - run: python -m isort --profile black --check-only .
       - run: python -m pytest tests -q --cov=. --cov-report=term
+
+  synthetic:
+    name: Evaluation and M3 synthetic tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: smart-traffic-analyzer
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==2.3.5 psutil==7.2.2 pytest==9.0.3
+      - name: Run synthetic suites
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+        run: python -B -m pytest -q -p no:cacheprovider evaluation/tests m3/tests
